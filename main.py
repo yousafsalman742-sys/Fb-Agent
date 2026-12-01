@@ -1,7 +1,6 @@
-import os, random, requests, base64, json, re, time
-from google import genai
+import os, random, requests, json, re, urllib.parse, time
 
-GEMINI_KEY = os.environ.get("GEMINI_KEY")
+GROQ_KEY = os.environ.get("GROQ_KEY")
 FB_TOKEN = os.environ.get("FB_TOKEN")
 PAGE_ID = os.environ.get("PAGE_ID")
 
@@ -20,20 +19,7 @@ THEMES = [
     "Nurse mom in Seattle working night shift"
 ]
 
-def try_models(client, prompt, models):
-    for m in models:
-        try:
-            print(f"Trying {m}...")
-            res = client.models.generate_content(model=m, contents=prompt)
-            return res
-        except Exception as e:
-            print(f"{m} failed: {e}")
-            time.sleep(5)
-            continue
-    raise Exception("All models busy")
-
 def run():
-    client = genai.Client(api_key=GEMINI_KEY)
     theme = random.choice(THEMES)
     seed = random.randint(1, 9999999)
 
@@ -41,7 +27,7 @@ def run():
     You are a professional Facebook storyteller for USA page 'The Unspoken Parent Life'.
     Create ONE unique, emotional, untold parent story inspired by real life.
     Theme: {theme}. Unique Seed: {seed}.
-    STRICT RULES FOR MONETIZATION:
+    STRICT RULES:
     - Do NOT claim this is a real specific person. Write as 'inspired by real parent stories'.
     - No fake news, no death, no violence, no sickness details, no medical advice, no politics, no religion hate.
     - Story must be about parents' hidden sacrifice, love, care for children.
@@ -54,25 +40,44 @@ def run():
       "caption": "Start with a HOOK line. Then tell the full story in 6-8 short lines like a real human is telling it. Make reader feel emotional. End with a direct question to get comments, like 'Did your parents do this for you?' Do NOT use hashtags in story. Do NOT say 'As an AI'."
     }}
     """
-    # Pehle 3.8 try karega, busy hua to 2.5-flash-lite try karega
-    res = try_models(client, story_prompt, ["gemini-3.8-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash-lite"])
-    text = re.sub(r'```json|```', '', res.text.strip()).strip()
+
+    # 1. STORY FROM GROQ - FREE & FAST
+    print("Getting story from Groq...")
+    r = requests.post(
+        "https://api.groq.com/openai/v1/chat/completions",
+        headers={"Authorization": f"Bearer {GROQ_KEY}", "Content-Type": "application/json"},
+        json={
+            "model": "llama-3.3-70b-versatile",
+            "messages": [{"role": "user", "content": story_prompt}],
+            "temperature": 0.9
+        },
+        timeout=60
+    )
+    print("Groq Response:", r.status_code)
+    content = r.json()["choices"][0]["message"]["content"]
+    text = re.sub(r'```json|```', '', content.strip()).strip()
     data = json.loads(text)
+    print("STORY:", data["title"])
 
-    img_res = try_models(client, data["image_prompt"], ["gemini-3-pro-image-preview", "gemini-2.5-flash-image"])
-    image_data = img_res.candidates[0].content.parts[0].inline_data.data
+    # 2. IMAGE FROM POLLINATIONS - FREE, NO KEY NEEDED
+    print("Getting image from Pollinations...")
+    img_prompt = urllib.parse.quote(data["image_prompt"])
+    img_url = f"https://image.pollinations.ai/prompt/{img_prompt}?width=1024&height=1024&seed={seed}&nologo=true&model=flux"
+    img_res = requests.get(img_url, timeout=120)
     with open("pic.jpg", "wb") as f:
-        f.write(base64.b64decode(image_data))
+        f.write(img_res.content)
+    print("Image saved:", len(img_res.content))
 
+    # 3. POST TO FACEBOOK
     full_caption = data["caption"] + "\n\n---\n🤖 AI Info: This image is AI-generated and inspired by real parent stories. Shared to honor all parents.\n\nFollow The Unspoken Parent Life for a new story every hour."
 
     url = f"https://graph.facebook.com/{PAGE_ID}/photos"
     with open("pic.jpg", "rb") as img:
-        r = requests.post(url, data={
+        fb = requests.post(url, data={
             "message": full_caption,
             "access_token": FB_TOKEN
         }, files={"source": img})
-    print(r.text)
+    print(fb.text)
     print("POSTED:", data["title"])
 
 if __name__ == "__main__":
