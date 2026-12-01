@@ -28,7 +28,7 @@ def run():
     prompt = f"Write a short emotional Facebook post story in simple English, 80-100 words, with 3-4 hashtags, on this topic: {topic}. Make it heart touching. Start directly with story, no title."
 
     data = {
-        "model": "llama-3.3-70b-versatile",
+        "model": "llama-3.1-8b-instant",
         "messages": [{"role": "user", "content": prompt}],
         "temperature": 0.8
     }
