@@ -1,4 +1,4 @@
-import os, random, requests, base64, json, re
+import os, random, requests, base64, json, re, time
 from google import genai
 
 GEMINI_KEY = os.environ.get("GEMINI_KEY")
@@ -19,6 +19,18 @@ THEMES = [
     "Dad in Arizona who lost job but still smiles for kids",
     "Nurse mom in Seattle working night shift"
 ]
+
+def try_models(client, prompt, models):
+    for m in models:
+        try:
+            print(f"Trying {m}...")
+            res = client.models.generate_content(model=m, contents=prompt)
+            return res
+        except Exception as e:
+            print(f"{m} failed: {e}")
+            time.sleep(5)
+            continue
+    raise Exception("All models busy")
 
 def run():
     client = genai.Client(api_key=GEMINI_KEY)
@@ -42,14 +54,12 @@ def run():
       "caption": "Start with a HOOK line. Then tell the full story in 6-8 short lines like a real human is telling it. Make reader feel emotional. End with a direct question to get comments, like 'Did your parents do this for you?' Do NOT use hashtags in story. Do NOT say 'As an AI'."
     }}
     """
-    res = client.models.generate_content(model="gemini-3.8-flash", contents=story_prompt)
+    # Pehle 3.8 try karega, busy hua to 2.5-flash-lite try karega
+    res = try_models(client, story_prompt, ["gemini-3.8-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash-lite"])
     text = re.sub(r'```json|```', '', res.text.strip()).strip()
     data = json.loads(text)
 
-    img_res = client.models.generate_content(
-        model="gemini-3-pro-image-preview",
-        contents=data["image_prompt"]
-    )
+    img_res = try_models(client, data["image_prompt"], ["gemini-3-pro-image-preview", "gemini-2.5-flash-image"])
     image_data = img_res.candidates[0].content.parts[0].inline_data.data
     with open("pic.jpg", "wb") as f:
         f.write(base64.b64decode(image_data))
