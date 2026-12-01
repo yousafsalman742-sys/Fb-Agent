@@ -42,12 +42,12 @@ def run():
       "caption": "Start with a HOOK line. Then tell the full story in 6-8 short lines like a real human is telling it. Make reader feel emotional. End with a direct question to get comments, like 'Did your parents do this for you?' Do NOT use hashtags in story. Do NOT say 'As an AI'."
     }}
     """
-    res = client.models.generate_content(model="gemini-2.0-flash", contents=story_prompt)
+    res = client.models.generate_content(model="gemini-3.8-flash", contents=story_prompt)
     text = re.sub(r'```json|```', '', res.text.strip()).strip()
     data = json.loads(text)
 
     img_res = client.models.generate_content(
-        model="gemini-2.0-flash-preview-image-generation",
+        model="gemini-3-pro-image-preview",
         contents=data["image_prompt"]
     )
     image_data = img_res.candidates[0].content.parts[0].inline_data.data
