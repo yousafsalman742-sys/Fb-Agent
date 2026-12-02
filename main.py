@@ -1,4 +1,4 @@
-import os
+ import os
 import requests
 import random
 import urllib.parse
@@ -12,7 +12,6 @@ PAGE_ID = os.environ.get("PAGE_ID")
 
 def run():
     # --- USA DIVERSITY - CITY + PLACE + AGE MIX ---
-    # Har baar 1 alag combination uthega, kabhi repeat nahi hoga
     combos = [
         {"city": "New York City, Times Square", "place": "walking on busy street holding hands", "people": "Young 26 year old American mother and her 4 year old daughter"},
         {"city": "Los Angeles, California", "place": "sitting in a car, dad driving, kid in back seat laughing", "people": "Middle aged 38 year old American father and his 9 year old son"},
@@ -34,12 +33,22 @@ def run():
     topic = f"{combo['people']} in {combo['city']}, {combo['place']}"
     print("Selected:", topic)
 
-    # --- STORY - ISI TOPIC SE, TAKE CAPTION MATCH KARE ---
+    # --- STORY - GROQ SE, NA MILE TO BACKUP ---
     headers = {"Authorization": f"Bearer {GROQ_KEY}", "Content-Type": "application/json"}
     prompt = f"Write a short emotional Facebook post story in simple American English, 80-100 words, with 3-4 hashtags, on this EXACT scene: {topic}. Story must mention the city {combo['city']} and the place {combo['place']}. Make it heart touching, real, human tone. Start directly with story, no title."
     data = {"model": "llama-3.3-70b-versatile", "messages": [{"role": "user", "content": prompt}], "temperature": 0.8}
-    r = requests.post("https://api.groq.com/openai/v1/chat/completions", headers=headers, json=data, timeout=60)
-    story = r.json()["choices"][0]["message"]["content"]
+    try:
+        r = requests.post("https://api.groq.com/openai/v1/chat/completions", headers=headers, json=data, timeout=60)
+        print("Groq Status:", r.status_code)
+        print("Groq Reply:", r.text[:500])
+        j = r.json()
+        if "choices" in j:
+            story = j["choices"][0]["message"]["content"]
+        else:
+            raise Exception("No choices in Groq")
+    except Exception as e:
+        print("Groq Fail, using Backup Story:", e)
+        story = f"In {combo['city']}, {combo['people'].lower()} were {combo['place']}. No one saw the sacrifice behind that smile. A parent's love is never loud, it is always quiet, always there. They skip their own dreams so their child can dream bigger. That is the real Unspoken Parent Life. Did your parents ever do this for you? ❤️\n\n#ParentLife #UnspokenParentLife #AmericanFamily #Love"
     print("Story OK")
 
     # --- PIC - REAL AMERICAN HUMANS ONLY, SAME TOPIC ---
