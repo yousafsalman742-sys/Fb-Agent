@@ -11,22 +11,25 @@ FB_TOKEN = os.environ.get("FB_TOKEN")
 PAGE_ID = os.environ.get("PAGE_ID")
 
 def run():
-    # --- USA DIVERSITY - CITY + PLACE + AGE MIX ---
+    # --- USA DIVERSITY - YOUNG + MIDDLE + OLD + DIFFERENT PLACES ---
     combos = [
+        # YOUNG PARENTS
         {"city": "New York City, Times Square", "place": "walking on busy street holding hands", "people": "Young 26 year old American mother and her 4 year old daughter"},
-        {"city": "Los Angeles, California", "place": "sitting in a car, dad driving, kid in back seat laughing", "people": "Middle aged 38 year old American father and his 9 year old son"},
         {"city": "Chicago, Illinois", "place": "having breakfast at kitchen table at home", "people": "Young 30 year old American couple with their 2 year old baby boy"},
-        {"city": "Houston, Texas", "place": "having family dinner at dining table, warm light", "people": "Old 65 year old American grandmother and her 7 year old granddaughter"},
-        {"city": "Miami, Florida", "place": "walking on beach boardwalk, holding ice cream", "people": "Middle aged 42 year old American mother with her 13 year old teenage daughter"},
-        {"city": "Seattle, Washington", "place": "sitting in a cozy living room with rain outside window", "people": "Old 70 year old American grandfather reading book to his 6 year old grandson"},
         {"city": "Atlanta, Georgia", "place": "shopping in a big mall, mother carrying bags, kid excited", "people": "Young 29 year old American single mother and her 5 year old son"},
+        {"city": "Dallas, Texas", "place": "sitting in car at drive-thru, kids smiling", "people": "Young 27 year old American mother with her two kids in car"},
+        {"city": "Orlando, Florida", "place": "walking in a theme park, kid on dad's shoulders", "people": "Young 32 year old American father with his 6 year old daughter"},
+        # MIDDLE AGE PARENTS
+        {"city": "Los Angeles, California", "place": "sitting in a car, dad driving, kid in back seat laughing", "people": "Middle aged 38 year old American father and his 9 year old son"},
+        {"city": "Miami, Florida", "place": "walking on beach boardwalk, holding ice cream", "people": "Middle aged 42 year old American mother with her 13 year old teenage daughter"},
         {"city": "Denver, Colorado", "place": "walking in a beautiful garden park, autumn leaves", "people": "Middle aged 45 year old American parents with their 11 year old daughter"},
+        {"city": "San Francisco, California", "place": "sitting in living room, doing homework together", "people": "Middle aged 36 year old American father helping his 10 year old daughter with homework"},
+        {"city": "Phoenix, Arizona", "place": "having breakfast on balcony, sunny morning", "people": "Middle aged 40 year old American couple with their 12 year old son"},
+        # OLD PARENTS / GRANDPARENTS
+        {"city": "Houston, Texas", "place": "having family dinner at dining table, warm light", "people": "Old 65 year old American grandmother and her 7 year old granddaughter"},
+        {"city": "Seattle, Washington", "place": "sitting in a cozy living room with rain outside window", "people": "Old 70 year old American grandfather reading book to his 6 year old grandson"},
         {"city": "Las Vegas, Nevada", "place": "having lunch in a restaurant, family laughing", "people": "Old 68 year old American couple with their adult son and 8 year old grandchild"},
         {"city": "Boston, Massachusetts", "place": "sitting on a park bench in city park, feeding pigeons", "people": "Old 62 year old American dad and his 8 year old grandson"},
-        {"city": "San Francisco, California", "place": "sitting in living room, doing homework together", "people": "Middle aged 36 year old American father helping his 10 year old daughter with homework"},
-        {"city": "Dallas, Texas", "place": "sitting in car at drive-thru, kids smiling", "people": "Young 27 year old American mother with her two kids in car"},
-        {"city": "Phoenix, Arizona", "place": "having breakfast on balcony, sunny morning", "people": "Middle aged 40 year old American couple with their 12 year old son"},
-        {"city": "Orlando, Florida", "place": "walking in a theme park, kid on dad's shoulders", "people": "Young 32 year old American father with his 6 year old daughter"},
         {"city": "Nashville, Tennessee", "place": "having family dinner in backyard garden, BBQ", "people": "Old 66 year old American grandma cooking with her 9 year old granddaughter"},
     ]
     combo = random.choice(combos)
@@ -40,7 +43,6 @@ def run():
     try:
         r = requests.post("https://api.groq.com/openai/v1/chat/completions", headers=headers, json=data, timeout=60)
         print("Groq Status:", r.status_code)
-        print("Groq Reply:", r.text[:500])
         j = r.json()
         if "choices" in j:
             story = j["choices"][0]["message"]["content"]
@@ -51,31 +53,38 @@ def run():
         story = f"In {combo['city']}, {combo['people'].lower()} were {combo['place']}. No one saw the sacrifice behind that smile. A parent's love is never loud, it is always quiet, always there. They skip their own dreams so their child can dream bigger. That is the real Unspoken Parent Life. Did your parents ever do this for you? ❤️\n\n#ParentLife #UnspokenParentLife #AmericanFamily #Love"
     print("Story OK")
 
-    # --- PIC - REAL AMERICAN HUMANS ONLY, SAME TOPIC ---
-    hd_prompt = f"Real photograph of real American humans, NOT cartoon, NOT illustration, NOT AI look, ultra HD 4K, cinematic realistic photo, highly detailed, sharp focus, natural skin, real American family, American faces, {topic}, no text, no watermark, no logo"
-    img_prompt = urllib.parse.quote(hd_prompt)
-    seed = random.randint(1, 9999999)
-    img_url = f"https://image.pollinations.ai/prompt/{img_prompt}?width=1080&height=1350&seed={seed}&nologo=true&model=flux&enhance=true"
-    print("Downloading HD image...")
+    # --- PIC - OPENVERSE SE REAL AMERICAN FAMILY PHOTO - NO KEY ---
+    # Story ke hisab se search karega, taake Pic aur Caption match karen
+    search_queries = [
+        f"American family {combo['place']}",
+        f"American parents children {combo['city']}",
+        f"American mother father child happy",
+        f"American family in {combo['city']}",
+        f"American parent and child {combo['place']}",
+    ]
+    query = random.choice(search_queries)
+    print("Openverse Search:", query)
 
     img = None
-    for attempt in range(3):
-        try:
-            r_img = requests.get(img_url, timeout=90)
-            print(f"Attempt {attempt+1}: Status {r_img.status_code} Size {len(r_img.content)}")
-            if r_img.status_code == 200 and len(r_img.content) > 20000:
-                test = Image.open(io.BytesIO(r_img.content))
-                test.verify()
-                img = r_img
-                print("Image OK!")
-                break
-        except Exception as e:
-            print("Image fail:", e)
-            time.sleep(5)
-            img_url = f"https://image.pollinations.ai/prompt/{img_prompt}?width=1080&height=1350&seed={random.randint(1,9999999)}&nologo=true&model=flux"
+    try:
+        o_r = requests.get(
+            f"https://api.openverse.org/v1/images/?q={urllib.parse.quote(query)}&page_size=20&license_type=all&filter_dead=False",
+            timeout=30
+        )
+        o_data = o_r.json()
+        photos = o_data.get("results", [])
+        print(f"Openverse Found: {len(photos)} photos")
+        if photos:
+            chosen = random.choice(photos)
+            photo_url = chosen.get("url")
+            print("Photo URL:", photo_url)
+            img = requests.get(photo_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=90)
+            print(f"Image Size: {len(img.content)}")
+    except Exception as e:
+        print("Openverse Fail:", e)
 
-    if img is None:
-        print("Using backup image...")
+    if img is None or len(img.content) < 20000:
+        print("Openverse fail, using backup...")
         img = requests.get(f"https://picsum.photos/seed/{random.randint(1,99999)}/1080/1350", timeout=60)
 
     # --- PIC 6 MB SE KAM - HD RAHEGI ---
