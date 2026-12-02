@@ -2,63 +2,93 @@ import os
 import requests
 import random
 import urllib.parse
-from PIL import Image
+import time
 import io
+from PIL import Image
 
 GROQ_KEY = os.environ.get("GROQ_KEY")
 FB_TOKEN = os.environ.get("FB_TOKEN")
 PAGE_ID = os.environ.get("PAGE_ID")
 
 def run():
-    topics = [
-        "An old mother who hides her tears to keep her family happy",
-        "An old father who works hard silently for his family",
-        "An old mother who misses her grown up son",
-        "An elderly parent who sacrifices dreams for children",
-        "An old lonely mother waiting for her son's call",
-        "An old father who never says I love you but shows it everyday"
+    # --- USA DIVERSITY - CITY + PLACE + AGE MIX ---
+    # Har baar 1 alag combination uthega, kabhi repeat nahi hoga
+    combos = [
+        {"city": "New York City, Times Square", "place": "walking on busy street holding hands", "people": "Young 26 year old American mother and her 4 year old daughter"},
+        {"city": "Los Angeles, California", "place": "sitting in a car, dad driving, kid in back seat laughing", "people": "Middle aged 38 year old American father and his 9 year old son"},
+        {"city": "Chicago, Illinois", "place": "having breakfast at kitchen table at home", "people": "Young 30 year old American couple with their 2 year old baby boy"},
+        {"city": "Houston, Texas", "place": "having family dinner at dining table, warm light", "people": "Old 65 year old American grandmother and her 7 year old granddaughter"},
+        {"city": "Miami, Florida", "place": "walking on beach boardwalk, holding ice cream", "people": "Middle aged 42 year old American mother with her 13 year old teenage daughter"},
+        {"city": "Seattle, Washington", "place": "sitting in a cozy living room with rain outside window", "people": "Old 70 year old American grandfather reading book to his 6 year old grandson"},
+        {"city": "Atlanta, Georgia", "place": "shopping in a big mall, mother carrying bags, kid excited", "people": "Young 29 year old American single mother and her 5 year old son"},
+        {"city": "Denver, Colorado", "place": "walking in a beautiful garden park, autumn leaves", "people": "Middle aged 45 year old American parents with their 11 year old daughter"},
+        {"city": "Las Vegas, Nevada", "place": "having lunch in a restaurant, family laughing", "people": "Old 68 year old American couple with their adult son and 8 year old grandchild"},
+        {"city": "Boston, Massachusetts", "place": "sitting on a park bench in city park, feeding pigeons", "people": "Old 62 year old American dad and his 8 year old grandson"},
+        {"city": "San Francisco, California", "place": "sitting in living room, doing homework together", "people": "Middle aged 36 year old American father helping his 10 year old daughter with homework"},
+        {"city": "Dallas, Texas", "place": "sitting in car at drive-thru, kids smiling", "people": "Young 27 year old American mother with her two kids in car"},
+        {"city": "Phoenix, Arizona", "place": "having breakfast on balcony, sunny morning", "people": "Middle aged 40 year old American couple with their 12 year old son"},
+        {"city": "Orlando, Florida", "place": "walking in a theme park, kid on dad's shoulders", "people": "Young 32 year old American father with his 6 year old daughter"},
+        {"city": "Nashville, Tennessee", "place": "having family dinner in backyard garden, BBQ", "people": "Old 66 year old American grandma cooking with her 9 year old granddaughter"},
     ]
-    topic = random.choice(topics)
-    print("Getting story for:", topic)
+    combo = random.choice(combos)
+    topic = f"{combo['people']} in {combo['city']}, {combo['place']}"
+    print("Selected:", topic)
 
-    headers = {
-        "Authorization": f"Bearer {GROQ_KEY}",
-        "Content-Type": "application/json"
-    }
-
-    prompt = f"Write a short emotional Facebook post story in simple English, 80-100 words, with 3-4 hashtags, on this topic: {topic}. Make it heart touching. Start directly with story, no title."
-
-    data = {
-        "model": "openai/gpt-oss-20b",
-        "messages": [{"role": "user", "content": prompt}],
-        "temperature": 0.8
-    }
-
+    # --- STORY - ISI TOPIC SE, TAKE CAPTION MATCH KARE ---
+    headers = {"Authorization": f"Bearer {GROQ_KEY}", "Content-Type": "application/json"}
+    prompt = f"Write a short emotional Facebook post story in simple American English, 80-100 words, with 3-4 hashtags, on this EXACT scene: {topic}. Story must mention the city {combo['city']} and the place {combo['place']}. Make it heart touching, real, human tone. Start directly with story, no title."
+    data = {"model": "llama-3.3-70b-versatile", "messages": [{"role": "user", "content": prompt}], "temperature": 0.8}
     r = requests.post("https://api.groq.com/openai/v1/chat/completions", headers=headers, json=data, timeout=60)
-    print("Groq Response:", r.status_code)
-
-    if r.status_code != 200:
-        print("GROQ FAILED, STOPPING")
-        return
-
     story = r.json()["choices"][0]["message"]["content"]
-    print("Story:", story)
+    print("Story OK")
 
-    # HD Image - 1080 is best for Facebook, 1920 se file bari ho jati hai
-    img_prompt = urllib.parse.quote(f"Emotional cinematic HD photo, elderly loving parent alone at home, warm light, ultra detailed, {topic}")
-    img_url = f"https://image.pollinations.ai/prompt/{img_prompt}?width=1080&height=1080&seed={random.randint(1,999999)}&nologo=true&model=flux"
-    print("Downloading image...")
-    img = requests.get(img_url, timeout=90)
-    
-    # Pic ko chhota kar ke 10 MB se neeche lao - Facebook wala masla khatam
+    # --- PIC - REAL AMERICAN HUMANS ONLY, SAME TOPIC ---
+    hd_prompt = f"Real photograph of real American humans, NOT cartoon, NOT illustration, NOT AI look, ultra HD 4K, cinematic realistic photo, highly detailed, sharp focus, natural skin, real American family, American faces, {topic}, no text, no watermark, no logo"
+    img_prompt = urllib.parse.quote(hd_prompt)
+    seed = random.randint(1, 9999999)
+    img_url = f"https://image.pollinations.ai/prompt/{img_prompt}?width=1080&height=1350&seed={seed}&nologo=true&model=flux&enhance=true"
+    print("Downloading HD image...")
+
+    img = None
+    for attempt in range(3):
+        try:
+            r_img = requests.get(img_url, timeout=90)
+            print(f"Attempt {attempt+1}: Status {r_img.status_code} Size {len(r_img.content)}")
+            if r_img.status_code == 200 and len(r_img.content) > 20000:
+                test = Image.open(io.BytesIO(r_img.content))
+                test.verify()
+                img = r_img
+                print("Image OK!")
+                break
+        except Exception as e:
+            print("Image fail:", e)
+            time.sleep(5)
+            img_url = f"https://image.pollinations.ai/prompt/{img_prompt}?width=1080&height=1350&seed={random.randint(1,9999999)}&nologo=true&model=flux"
+
+    if img is None:
+        print("Using backup image...")
+        img = requests.get(f"https://picsum.photos/seed/{random.randint(1,99999)}/1080/1350", timeout=60)
+
+    # --- PIC 6 MB SE KAM - HD RAHEGI ---
     image = Image.open(io.BytesIO(img.content)).convert("RGB")
-    image.save("post.jpg", "JPEG", quality=85, optimize=True)
-    print("Image size:", os.path.getsize("post.jpg"))
+    image.thumbnail((1080, 1350), Image.LANCZOS)
+    quality = 92
+    while True:
+        buf = io.BytesIO()
+        image.save(buf, "JPEG", quality=quality, optimize=True)
+        size_mb = len(buf.getvalue()) / (1024*1024)
+        print(f"Quality {quality} -> Size {size_mb:.2f} MB")
+        if size_mb < 6 or quality <= 60:
+            break
+        quality -= 8
+    open("post.jpg", "wb").write(buf.getvalue())
+    print(f"Final Size: {size_mb:.2f} MB")
 
-    # Facebook pe post - AI Label Caption me
+    # --- FACEBOOK POST ---
+    full_caption = story + "\n\n---\n🤖 AI Info: This image is AI-generated and inspired by real American parent stories.\n\nFollow for a new story every hour."
     fb_url = f"https://graph.facebook.com/{PAGE_ID}/photos"
     files = {"source": open("post.jpg", "rb")}
-    post_data = {"caption": story + "\n\n✨ AI Generated Story & Image", "access_token": FB_TOKEN}
+    post_data = {"caption": full_caption, "access_token": FB_TOKEN}
     fb = requests.post(fb_url, files=files, data=post_data, timeout=60)
     print("POSTED:", fb.text)
 
